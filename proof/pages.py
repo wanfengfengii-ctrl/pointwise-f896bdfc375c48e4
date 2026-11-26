@@ -4,7 +4,8 @@ from arrange.revisions import ExchangeRevision
 from edition.printout import html_document, render_table
 from proof.actions import ActionFeedback
 from proof.forms import (field, post_form, proof_context, render_exchange_form,
-                         render_mark_forms, render_undo_form, select_field)
+                         render_length_exchange_form, render_mark_forms, render_undo_form,
+                         select_field)
 from rehearsal.reading import RehearsalScore
 from score.pieces import Piece
 
@@ -50,6 +51,14 @@ def render_proof_page(score: RehearsalScore, scope: int | None,
                                        f'{row.lyrics}（#{row.occurrence_id}）')
                    for row in rows if row.occurrence_id is not None]
         workflow.append(render_exchange_form(piece_id, choices))
+        length_choices = [
+            (f'{row.occurrence_id}:{row.voice_id}:{row.start}',
+             f'#{row.occurrence_id} {voices[row.voice_id]} · 第 {row.start} 拍起 · '
+             f'实际区间 [{row.start},{row.stop}) · {row.lyrics}')
+            for row in rows
+            if row.occurrence_id is not None and row.start is not None and row.stop is not None
+        ]
+        workflow.append(render_length_exchange_form(piece_id, length_choices))
     workflow.extend(render_undo_form(piece_id, revision.id, scope) for revision in revisions)
     workflow.append(post_form('issue', '/issue', fields, '签发排练谱'))
     title = f'{score.piece.title} · {scope_name}校样'

@@ -63,3 +63,11 @@ def list_recorded_occurrences(db: Connection, voice_id: int) -> tuple[Occurrence
         FROM occurrences WHERE original_voice_id = ? ORDER BY recorded_order
     ''', (voice_id,))
     return tuple(Occurrence(*row) for row in rows)
+
+
+def list_piece_occurrences(db: Connection, piece_id: int) -> tuple[Occurrence, ...]:
+    rows = db.execute('''
+        SELECT id, piece_id, original_voice_id, recorded_order, lyrics, beat_length
+        FROM occurrences WHERE piece_id = ? ORDER BY id
+    ''', (piece_id,))
+    return tuple(Occurrence(*row) for row in rows)

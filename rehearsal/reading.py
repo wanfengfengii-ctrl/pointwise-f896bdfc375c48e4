@@ -33,6 +33,34 @@ class RehearsalScore:
         return tuple(row for row in self.rows if row.voice_id == voice_id)
 
 
+def _rest_rows(arrangement: CurrentArrangement,
+               occupied_voices: set[int]) -> list[RehearsalRow]:
+    if arrangement.common_stop is None:
+        # Legacy behaviour: only voices without any phrase get one long rest.
+        rows = []
+        for voice in arrangement.voices:
+            if voice.id not in occupied_voices:
+                if arrangement.total_beats:
+                    rows.append(RehearsalRow(voice.id, 1, arrangement.total_beats + 1))
+                else:
+                    rows.append(RehearsalRow(voice.id, None, None))
+        return rows
+    by_voice: dict[int, list] = {}
+    for slot in arrangement.placements:
+        by_voice.setdefault(slot.voice_id, []).append(slot.span)
+    rows = []
+    for voice in arrangement.voices:
+        cursor = 1
+        for span in sorted(by_voice.get(voice.id, ()), key=lambda item: item.start):
+            if span.start > cursor:
+                rows.append(RehearsalRow(voice.id, cursor, span.start))
+            if span.stop > cursor:
+                cursor = span.stop
+        if cursor < arrangement.common_stop:
+            rows.append(RehearsalRow(voice.id, cursor, arrangement.common_stop))
+    return rows
+
+
 def build_rehearsal_score(db: Connection, arrangement: CurrentArrangement) -> RehearsalScore:
     pronunciation = {}
     breaths = {}
@@ -51,12 +79,8 @@ def build_rehearsal_score(db: Connection, arrangement: CurrentArrangement) -> Re
             occurrence.original_voice_id, occurrence.recorded_order, occurrence.lyrics,
             pronunciation.get(occurrence.id), breaths.get((slot.voice_id, slot.span.start)),
         ))
-    for voice in arrangement.voices:
-        if voice.id not in occupied:
-            if arrangement.total_beats:
-                rows.append(RehearsalRow(voice.id, 1, arrangement.total_beats + 1))
-            else:
-                rows.append(RehearsalRow(voice.id, None, None))
+    rows.extend(_rest_rows(arrangement, occupied))
     positions = {voice.id: voice.position for voice in arrangement.voices}
-    rows.sort(key=lambda row: (row.start or 1, positions[row.voice_id]))
+    rows.sort(key=lambda row: (row.start if row.start is not None else 1,
+                               positions[row.voice_id]))
     return RehearsalScore(arrangement.piece, arrangement.voices, tuple(rows))

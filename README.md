@@ -43,6 +43,7 @@ POST 使用 UTF-8 的 `application/x-www-form-urlencoded`。校样表单可直�
 | `POST /register` | `piece`、`voice_id`、`lyrics`、`beats`，可选 `scope` | 201，校样及 `X-Occurrence-Id` |
 | `GET /preview` | `piece`，可选 `voice` | 200，可操作的校样 |
 | `POST /exchange` | `piece`、`left`、`right`，后两项为出现号 | 200，当前校样及 `X-Exchange-Id` |
+| `POST /length-exchange` | `piece`、`left`、`right`，后两项为 `出现号:声部号:起拍` | 200，当前合排校样及 `X-Exchange-Id`；落点冲突返回 409 |
 | `POST /undo` | `piece`、`revision`，可选 `scope` | 200，当前校样及 `X-Exchange-Id` |
 | `POST /mark` | `piece`、`kind`、`target_type`、`content`，以及下文列出的目标字段 | 200，当前校样及 `X-Mark-Id` |
 | `POST /issue` | `piece`，可选 `scope` | 201，固定成品及 `X-Score-Number` |

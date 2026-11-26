@@ -7,19 +7,21 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from arrange.placement import install_placement_schema
+from arrange.recording import register_next_phrase
 from arrange.revisions import install_revision_schema
 from edition.issue import issue_score
 from edition.pickup import ScoreNotFound, install_pickup_schema, pickup_score
 from edition.readiness import IssueRejected
 from edition.snapshot import install_snapshot_schema
-from proof.actions import ActionFeedback, submit_exchange, submit_mark, submit_undo
+from proof.actions import (ActionFeedback, submit_exchange, submit_length_exchange,
+                           submit_mark, submit_undo)
 from proof.pages import render_home, render_lookup_error
 from proof.preview import ProofLookupError, preview_score
 from proof.targets import InvalidFormTarget, form_number
 from rehearsal.marks import install_mark_schema
 from score.initialize import DEFAULT_SAMPLE, initialize_samples, install_sample_schema
 from score.notation import parse_beat_length
-from score.phrases import install_occurrence_schema, register_occurrence
+from score.phrases import install_occurrence_schema
 from score.pieces import create_piece, get_piece, install_piece_schema, list_pieces
 from score.voices import add_voice, get_voice, install_voice_schema
 
@@ -84,12 +86,16 @@ def _proof_result(db, piece_id: int, scope: int | None, feedback: ActionFeedback
     if header is not None and feedback.identifier is not None:
         headers[header] = str(feedback.identifier)
     body = preview_score(db, piece_id, scope, feedback, feedback.arrangement)
-    return Response(status if feedback.ok else 422, body, headers)
+    return Response(status if feedback.ok else feedback.error_status, body, headers)
 
 
 def _post_proof(db, path: str, piece_id: int, scope: int | None, fields: dict[str, str]) -> Response:
     if path == '/exchange':
         return _proof_result(db, piece_id, scope, submit_exchange(db, piece_id, fields), 'X-Exchange-Id')
+    if path == '/length-exchange':
+        # Unequal length exchange always answers with the combined proof.
+        return _proof_result(db, piece_id, None,
+                             submit_length_exchange(db, piece_id, fields), 'X-Exchange-Id')
     if path == '/undo':
         return _proof_result(db, piece_id, scope, submit_undo(db, piece_id, fields), 'X-Exchange-Id')
     if path == '/mark':
@@ -101,7 +107,7 @@ def _post_proof(db, path: str, piece_id: int, scope: int | None, fields: dict[st
             return _proof_result(db, piece_id, scope, result, 'X-Voice-Id', status=201)
         voice_id = form_number(fields, 'voice_id')
         beats = parse_beat_length(fields.get('beats', ''))
-        occurrence = register_occurrence(db, piece_id, voice_id, fields.get('lyrics', ''), beats)
+        occurrence = register_next_phrase(db, piece_id, voice_id, fields.get('lyrics', ''), beats)
     except (LookupError, ValueError) as error:
         return _proof_result(db, piece_id, scope, ActionFeedback(False, str(error)))
     result = ActionFeedback(True, f'唱句 #{occurrence.id} 已登记。', occurrence.id)
@@ -119,7 +125,8 @@ def _post(db, path: str, fields: dict[str, str]) -> Response:
         number = form_number(fields, 'number')
         stored = pickup_score(db, number)
         return Response(200, stored.html, {'X-Score-Number': str(number)})
-    if path not in {'/issue', '/voice', '/register', '/exchange', '/undo', '/mark'}:
+    if path not in {'/issue', '/voice', '/register', '/exchange', '/length-exchange',
+                    '/undo', '/mark'}:
         return Response(404, render_lookup_error('找不到这个操作。'))
     piece_id = form_number(fields, 'piece')
     scope = _scope(fields, 'scope')

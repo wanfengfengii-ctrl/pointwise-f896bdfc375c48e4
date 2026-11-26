@@ -1,5 +1,6 @@
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from rehearsal.breaths import BreathTarget
 from rehearsal.pronunciation import PronunciationTarget
@@ -7,6 +8,28 @@ from rehearsal.pronunciation import PronunciationTarget
 
 class InvalidFormTarget(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class LengthRef:
+    occurrence_id: int
+    voice_id: int
+    start_beat: int
+
+
+_LENGTH_REF = re.compile(r'([0-9]+):([0-9]+):([0-9]+)\Z')
+
+
+def parse_length_ref(raw: object) -> LengthRef:
+    if not isinstance(raw, str):
+        raise InvalidFormTarget('异长换句须按“出现号:声部号:起拍”选择。')
+    match = _LENGTH_REF.fullmatch(raw)
+    if match is None:
+        raise InvalidFormTarget('异长换句须按“出现号:声部号:起拍”填写三个正整数。')
+    occurrence_id, voice_id, start_beat = (int(part, 10) for part in match.groups())
+    if occurrence_id <= 0 or voice_id <= 0 or start_beat <= 0:
+        raise InvalidFormTarget('出现号、声部号和起拍都须为正整数。')
+    return LengthRef(occurrence_id, voice_id, start_beat)
 
 
 def form_number(fields: Mapping[str, str], name: str, *, database_id: bool = True) -> int:
