@@ -1,0 +1,9 @@
+{
+  "batch": "songqiao-first-rehearsal",
+  "title": "松桥月色",
+  "voices": [
+    {"name": "甲声部", "phrases": [{"lyrics": "风起", "beats": 1}, {"lyrics": "月过松桥", "beats": 2}]},
+    {"name": "乙声部", "phrases": [{"lyrics": "云开", "beats": 1}, {"lyrics": "月过松桥", "beats": 2}]},
+    {"name": "丙声部", "phrases": []}
+  ]
+}
